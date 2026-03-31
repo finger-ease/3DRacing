@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Oval Sprint — 3D Racing</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: #0a0e14;
+      color: #e8eef5;
+    }
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+    }
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+    #ui-root button, #ui-root a {
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    .hud-top {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 24px;
+      align-items: flex-start;
+      justify-content: flex-start;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+    }
+    .hud-top-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 24px;
+      align-items: flex-start;
+      margin-left: auto;
+    }
+    .hud-panel {
+      background: rgba(12, 18, 28, 0.75);
+      border: 1px solid rgba(100, 140, 200, 0.35);
+      border-radius: 10px;
+      padding: 10px 14px;
+      min-width: 140px;
+    }
+    .hud-times-inner {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px 20px;
+      align-items: flex-start;
+    }
+    .hud-times-block {
+      min-width: 118px;
+    }
+    .hud-times-block + .hud-times-block {
+      padding-left: 18px;
+      border-left: 1px solid rgba(100, 140, 200, 0.28);
+    }
+    .hud-panel h2 {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #8aa4c0;
+      margin-bottom: 4px;
+    }
+    .hud-big {
+      font-size: 28px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #fff;
+    }
+    .hud-sub {
+      font-size: 13px;
+      color: #b8c8dc;
+      margin-top: 4px;
+    }
+    #countdown-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+    }
+    #countdown-text {
+      font-size: min(18vw, 120px);
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-shadow: 0 4px 24px rgba(0, 200, 255, 0.5);
+      color: #fff;
+    }
+    #load-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(160deg, #0c1220 0%, #1a2840 100%);
+      z-index: 20;
+      pointer-events: auto;
+    }
+    #load-screen h1 {
+      font-size: clamp(24px, 5vw, 40px);
+      margin-bottom: 12px;
+    }
+    #load-screen p {
+      color: #9ab;
+      max-width: 420px;
+      text-align: center;
+      line-height: 1.6;
+      padding: 0 16px;
+    }
+    #load-screen.hidden {
+      display: none;
+    }
+    #help-panel {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      max-width: 320px;
+      background: rgba(12, 18, 28, 0.8);
+      border: 1px solid rgba(100, 140, 200, 0.3);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 12px;
+      line-height: 1.55;
+      color: #c5d4e5;
+    }
+    #help-panel kbd {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #1e2a3c;
+      border: 1px solid #3a4a60;
+      font-family: inherit;
+      font-size: 11px;
+    }
+    #hud-speed-cluster {
+      position: absolute;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 28px;
+      text-align: center;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+    }
+    #hud-speed-wrap {
+      flex-shrink: 0;
+    }
+    #hud-gear-wrap {
+      flex-shrink: 0;
+      min-width: 72px;
+    }
+    #minimap-wrap {
+      flex-shrink: 0;
+      width: 200px;
+      background: rgba(10, 14, 22, 0.88);
+      border: 1px solid rgba(100, 140, 200, 0.4);
+      border-radius: 10px;
+      padding: 8px 10px 10px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+    }
+    #minimap-wrap h2 {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #7a94b4;
+      margin-bottom: 6px;
+    }
+    #minimap-canvas {
+      display: block;
+      width: 100%;
+      height: 160px;
+      border-radius: 6px;
+      background: #0a1018;
+    }
+    #finish-modal {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.65);
+      z-index: 15;
+      pointer-events: auto;
+    }
+    #finish-modal.visible {
+      display: flex;
+    }
+    .modal-card {
+      background: #121a28;
+      border: 1px solid rgba(80, 140, 220, 0.4);
+      border-radius: 14px;
+      padding: 28px 32px;
+      max-width: 400px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    }
+    .modal-card h2 {
+      font-size: 22px;
+      margin-bottom: 16px;
+      color: #7ec8ff;
+    }
+    .modal-card ul {
+      list-style: none;
+      text-align: left;
+      margin: 12px 0 20px;
+      font-size: 14px;
+      color: #b8c8dc;
+    }
+    .modal-card li {
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .modal-card button {
+      margin-top: 8px;
+      padding: 12px 28px;
+      font-size: 15px;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #3a8eef, #2566c8);
+      color: #fff;
+    }
+    .modal-card button:hover {
+      filter: brightness(1.08);
+    }
+    #pause-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.55);
+      z-index: 12;
+      pointer-events: none;
+    }
+    #pause-overlay .pause-title {
+      font-size: min(10vw, 56px);
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: #e8eef5;
+      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.6);
+    }
+    #pause-overlay .pause-hint {
+      margin-top: 16px;
+      font-size: 14px;
+      color: #9ab;
+      text-align: center;
+    }
+  </style>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://esm.sh/three@0.170.0"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="load-screen">
+    <h1>Oval Sprint</h1>
+    <p>読み込み中… WebGL と Three.js を初期化しています。</p>
+  </div>
+
+  <div id="ui-root">
+    <div class="hud-top">
+      <div id="minimap-wrap">
+        <h2>コース</h2>
+        <canvas id="minimap-canvas" width="360" height="288" aria-hidden="true"></canvas>
+      </div>
+      <div class="hud-top-cluster">
+        <div class="hud-panel hud-panel-times">
+          <div class="hud-times-inner">
+            <div class="hud-times-block">
+              <h2>ラップ</h2>
+              <div class="hud-big" id="hud-lap">1 / 3</div>
+              <div class="hud-sub" id="hud-lap-time">ラップ: 0.00</div>
+            </div>
+            <div class="hud-times-block">
+              <h2>ベストラップ</h2>
+              <div class="hud-big" id="hud-best">—</div>
+              <div class="hud-sub">秒</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="hud-speed-cluster">
+      <div id="hud-speed-wrap" class="hud-panel">
+        <h2>速度</h2>
+        <div class="hud-big" id="hud-speed">0</div>
+        <div class="hud-sub">km/h</div>
+      </div>
+      <div id="hud-gear-wrap" class="hud-panel">
+        <h2>ギア</h2>
+        <div class="hud-big" id="hud-gear">D1</div>
+        <div class="hud-sub">AT</div>
+      </div>
+    </div>
+
+    <div id="countdown-overlay" style="display: none;">
+      <div id="countdown-text"></div>
+    </div>
+
+    <div id="pause-overlay">
+      <div>
+        <div class="pause-title">一時停止</div>
+        <div class="pause-hint"><kbd>P</kbd> または <kbd>Esc</kbd> で再開</div>
+      </div>
+    </div>
+
+    <div id="help-panel">
+      <strong>操作</strong><br />
+      <kbd>W</kbd> / <kbd>↑</kbd> アクセル　<kbd>S</kbd> / <kbd>↓</kbd> ブレーキ・バック<br />
+      <kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> ステア　<kbd>Space</kbd> ハンドブレーキ<br />
+      <kbd>R</kbd> リスタート　<kbd>P</kbd> / <kbd>Esc</kbd> 一時停止
+    </div>
+
+    <div id="finish-modal">
+      <div class="modal-card">
+        <h2>ゴール！</h2>
+        <p id="finish-total" style="margin-bottom: 12px; color: #9ab;"></p>
+        <ul id="finish-laps"></ul>
+        <button type="button" id="btn-restart">もう一度</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
