@@ -22,9 +22,13 @@ const SHIFT_TRACTION_RECOVERY = 5.5;
 /** ダウンシフト直後のトルク上乗せ（アクセル時のみ、0〜1 を減衰） */
 const SHIFT_DOWN_BOOST_MUL = 0.22;
 const SHIFT_BOOST_DECAY = 9;
-/** アクセルオフ時の速度保持（1 に近いほど惰性で減速しにくい） */
-const FRICTION = 0.993;
-const TURN_RATE = 2.65;
+/**
+ * アクセルオフ時の速度保持（1 に近いほどエンジンブレーキ・空気抵抗が弱い）
+ * pow(値, dt*60) を毎フレーム掛ける。0.993 は減速が強すぎるので 0.998 付近にする。
+ */
+const FRICTION = 0.9978;
+/** ヨーレートの基準（低いほどハンドルが重い） */
+const TURN_RATE = 1.72;
 /**
  * アクセル中のハンドブレーキ（通常摩擦は掛からないので専用で弱く効かせる）
  * 1 に近いほど弱い
@@ -473,16 +477,13 @@ export function updateCarPhysics(
   const turnDir = speed >= 0 ? 1 : -1;
   const turnFactor =
     turnDir *
-    (0.92 + 0.28 * (1 - Math.min(1, speedAbs / MAX_SPEED)));
-  const yawDelta =
-    steer *
-    TURN_RATE *
-    dt *
-    (0.52 + 0.48 * Math.min(1, speedAbs / 14));
+    (0.74 + 0.16 * (1 - Math.min(1, speedAbs / MAX_SPEED)));
+  const speedSteerGain = 0.4 + 0.34 * Math.min(1, speedAbs / 19);
+  const yawDelta = steer * TURN_RATE * dt * speedSteerGain;
 
   let dy = yawDelta * turnFactor;
   if (speedAbs < 12) {
-    dy *= 1.15 + 0.2 * (1 - speedAbs / 12);
+    dy *= 1.04 + 0.06 * (1 - speedAbs / 12);
   }
 
   if (
@@ -535,8 +536,8 @@ export function updateCarPhysics(
   const steerAngle =
     speedAbs > MIN_SPEED_FOR_STEERING
       ? steer *
-        0.42 *
-        Math.min(1, 0.55 + 0.45 * Math.min(1, speedAbs / 7))
+        0.3 *
+        Math.min(1, 0.48 + 0.32 * Math.min(1, speedAbs / 9))
       : 0;
   state.steerGroups[0].rotation.y = steerAngle;
   state.steerGroups[1].rotation.y = steerAngle;
